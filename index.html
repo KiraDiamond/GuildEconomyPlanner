@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An independent Wynncraft guild territory and economy planner.">
+  <title>Guild Economy Planner</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity"><span class="brand-mark" aria-hidden="true"></span><span>Guild Economy Planner</span></div>
+    <nav aria-label="Views">
+      <button data-view="claim" aria-pressed="true">Claim</button>
+      <button data-view="atlas" aria-pressed="false">Atlas</button>
+      <button data-view="ffa" aria-pressed="false">FFA queue</button>
+    </nav>
+    <div class="file-actions">
+      <button id="share" class="primary">Share plan</button>
+      <button id="export">Export</button>
+      <button id="import">Import</button>
+      <input id="import-input" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main>
+    <p id="status" class="feedback" role="status"></p>
+    <section id="claim-view" aria-labelledby="claim-title">
+      <header class="intro">
+        <div><h1 id="claim-title">Claim ledger</h1><p id="claim-meta"></p></div>
+        <div class="button-row"><button id="guild-open">Import guild</button><button id="preset-open" class="primary">Load preset</button></div>
+      </header>
+      <div id="metrics" class="resource-grid" aria-label="Hourly resource balances"></div>
+      <div class="ledger">
+        <header class="ledger-header">
+          <div><h2>Territories</h2><p id="results-count"></p></div>
+          <div class="button-row"><button id="transfers-open">Tributes</button><button id="add-open">Add territory</button></div>
+        </header>
+        <div class="toolbar">
+          <label class="input-label search-field"> <span>Search the claim</span><input id="claim-search" type="search" placeholder="Find territories"></label>
+          <label class="input-label"> <span>Search by</span><select id="search-mode"><option value="name">Name</option><option value="buff">Active buff</option><option value="resource">Resource</option></select></label>
+        </div>
+        <div class="batch" id="batch" hidden>
+          <span id="selected-count"></span><button id="batch-edit">Edit selected</button><button id="batch-remove" class="danger">Remove selected</button><button id="selection-clear">Clear selection</button>
+        </div>
+        <div id="empty-claim" class="empty"><h3>No territories in your claim</h3><p>Add a territory or load a claim preset to start planning.</p></div>
+        <div id="territory-table" class="table-wrap" hidden>
+          <table aria-label="Claim territories">
+            <thead><tr><th scope="col"><input id="select-visible" type="checkbox" aria-label="Select visible territories"></th><th scope="col">Territory</th><th scope="col">Production / hr</th><th scope="col">Treasury</th><th scope="col">Active buffs</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody id="territory-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="atlas-view" aria-labelledby="atlas-title" hidden>
+      <header class="intro">
+        <div><h1 id="atlas-title">Territory atlas</h1><p>Inspect a territory or follow its connections.</p></div>
+        <label class="input-label"> <span>Map extent</span><select id="atlas-scope"><option value="world">World</option><option value="claim">Fit current claim</option></select></label>
+      </header>
+      <div class="atlas-layout">
+        <div class="map-frame"><canvas id="atlas" width="1120" height="680" role="img" aria-label="Schematic world map of territories and connections"></canvas></div>
+        <aside class="side-panel" aria-label="Inspect territory">
+          <label class="input-label"> <span>Find on map</span><input type="search" id="atlas-search" list="territory-options" placeholder="Territory name"></label>
+          <div id="atlas-detail"><p>Choose a territory on the map or search by name.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="ffa-view" aria-labelledby="ffa-title" hidden>
+      <header class="intro">
+        <div><h1 id="ffa-title">FFA queue planner</h1><p id="ffa-meta"></p></div>
+        <label class="input-label"> <span>Foreign transit tax (%)</span><input id="tax" type="number" min="0" max="100" step="any" value="5" required></label>
+      </header>
+      <p class="hint">Estimates use the cheapest route from your HQ and one assumed rate for every foreign territory crossed. <a href="https://wynncraft.wiki.gg/wiki/War#Queuing">Queue mechanics</a></p>
+      <div id="ffa-areas" class="area-grid"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Independent community planner by KiraDiamond</span>
+    <a href="https://docs.wynncraft.com/modules/guild/list-guild-territories">Territory data</a>
+    <a href="https://wynncraft.wiki.gg/wiki/War">Game mechanics</a>
+  </footer>
+
+  <datalist id="territory-options"></datalist>
+
+  <dialog id="preset-dialog" aria-labelledby="preset-title">
+    <h2 id="preset-title">Load a claim preset</h2>
+    <form id="preset-form">
+      <fieldset><legend>Claim</legend><div id="preset-options" class="choices"></div></fieldset>
+      <fieldset><legend>Treasury</legend><div id="treasury-options" class="choices treasury-choices"></div></fieldset>
+      <p id="preset-warning" class="notice" hidden>This replaces your claim. Its territory upgrades and treasury settings will be lost.</p>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button><button type="button" id="preset-apply" class="primary" disabled>Load claim</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="add-dialog" aria-labelledby="add-title">
+    <h2 id="add-title">Add a territory</h2>
+    <label class="input-label"> <span>Territory</span><input id="add-name" list="territory-options" placeholder="Search the world" autocomplete="off" autofocus></label>
+    <p id="add-error" class="hint" role="status"></p>
+    <div class="dialog-actions"><button type="button" data-close>Cancel</button><button type="button" id="add-apply" class="primary">Add territory</button></div>
+  </dialog>
+
+  <dialog id="guild-dialog" aria-labelledby="guild-title">
+    <h2 id="guild-title">Import a live guild claim</h2>
+    <label class="input-label"> <span>Guild name or prefix</span><input id="guild-name" list="guild-options" placeholder="E.g. PLHR" autocomplete="off" autofocus></label>
+    <datalist id="guild-options"></datalist>
+    <p id="guild-status" class="hint" role="status"></p>
+    <div class="dialog-actions"><button type="button" data-close>Cancel</button><button type="button" id="guild-apply" class="primary" disabled>Review claim</button></div>
+  </dialog>
+
+  <dialog id="edit-dialog" class="wide" aria-labelledby="edit-title">
+    <h2 id="edit-title">Edit territory</h2>
+    <form id="edit-form">
+      <label class="input-label"> <span>Treasury</span><select id="edit-treasury" name="treasury"></select></label>
+      <div class="table-wrap editor-summary" id="editor-summary"></div>
+      <fieldset><legend>Tower upgrades and buffs</legend><div id="upgrade-fields" class="editor-grid"></div></fieldset>
+      <details><summary>Extra upkeep per hour</summary><p id="upkeep-hint" class="hint">Use the in-game hourly cost for bonuses without a published rate. Enter 0 to set a known zero cost.</p><div id="upkeep-fields" class="editor-grid"></div></details>
+      <div class="dialog-actions"><button type="button" id="hq-apply">Set as HQ</button><button type="button" id="reset-upgrades">Reset upgrades</button><button type="button" data-close>Cancel</button><button type="button" id="edit-apply" class="primary">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="transfers-dialog" aria-labelledby="transfers-title">
+    <h2 id="transfers-title">Hourly tributes</h2>
+    <p class="hint">Use positive numbers for resources received and negative numbers for resources sent.</p>
+    <form id="transfers-form"><div id="transfer-fields" class="editor-grid"></div>
+      <div class="dialog-actions"><button type="button" data-close>Cancel</button><button type="button" id="transfers-apply" class="primary">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+    <div class="dialog-actions"><button type="button" data-close autofocus>Cancel</button><button type="button" id="confirm-apply" class="primary"></button></div>
+  </dialog>
+
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <h2 id="share-title">Share this plan</h2>
+    <label class="input-label"> <span>Share link</span><input id="share-link" readonly></label>
+    <p id="share-feedback" class="hint" role="status"></p>
+    <div class="dialog-actions"><button type="button" data-close>Close</button><button type="button" id="copy" class="primary" disabled>Copy link</button></div>
+  </dialog>
+</body>
+</html>
