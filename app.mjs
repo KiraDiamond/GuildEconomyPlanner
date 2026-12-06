@@ -1,6 +1,6 @@
 import {resources, resourceLabel, treasuries, upgrades, emptyPlan, holding, claimFrom,
   readPlan, territoryEconomy, matchingTerritories, connectedAreas, queueEstimates} from './model.mjs';
-import {territoryAtlas} from './atlas.mjs?v=terrain';
+import {territoryAtlas} from './atlas.mjs?v=claim-controls';
 import terrainTiles from './data/terrain.json' with {type: 'json'};
 import {makeCode, expandCode} from './portable.mjs';
 
@@ -52,6 +52,8 @@ async function start() {
   const picked = new Set();
   let mapFocus = null;
   let liveGuilds = null;
+  let reportedTreasury = new Map();
+  let treasuryRequest = 0;
   let shareGeneration = 0;
   let confirmation = null;
   try {
@@ -61,7 +63,10 @@ async function start() {
     notify('The saved plan could not be read.');
   }
 
-  const drawAtlas = territoryAtlas($('atlas'), world, terrainTiles, inspect);
+  const atlas = territoryAtlas($('atlas'), world, terrainTiles, inspect, name => {
+    if (Object.hasOwn(plan.holdings, name)) editor([name]);
+    else addTerritory(name);
+  });
   $('territory-options').replaceChildren(...worldNames.map(name => new Option(name)));
 
   function persist() {
@@ -152,6 +157,9 @@ async function start() {
       const action = node('div', undefined, 'territory-actions');
       const edit = button('Edit', () => editor([name]), 'table-edit');
       edit.setAttribute('aria-label', `Edit ${name}`);
+      card.addEventListener('dblclick', event => {
+        if (!event.target.closest('button, input')) editor([name]);
+      });
       action.append(node('span', `${treasuries[claimData.treasury]} treasury`), edit);
       card.append(header, yields);
       if (buffs.length) card.append(node('p', buffs.map(([id, level]) => `${upgrades[id].label} ${level}`).join(' · '), 'territory-buffs'));
@@ -216,7 +224,7 @@ async function start() {
   function renderAtlas() {
     const terrainVisible = $('atlas-terrain').checked;
     $('terrain-credit').hidden = !terrainVisible;
-    drawAtlas(plan, $('atlas-scope').value, mapFocus, terrainVisible);
+    atlas.draw(plan, $('atlas-scope').value, mapFocus, terrainVisible);
     if (!mapFocus) return;
     const territory = world[mapFocus];
     $('atlas-detail').replaceChildren(node('h2', mapFocus),
@@ -262,8 +270,11 @@ async function start() {
     const name = territoryInput($('atlas-search').value);
     if (name) inspect(name);
   });
-  add('atlas-scope', 'change', renderAtlas);
+  add('atlas-scope', 'change', () => { atlas.reset(); renderAtlas(); });
   add('atlas-terrain', 'change', renderAtlas);
+  on('zoom-in', () => atlas.zoom(1.4));
+  on('zoom-out', () => atlas.zoom(1 / 1.4));
+  on('zoom-reset', atlas.reset);
   add('tax', 'input', renderFfa);
   add('claim-search', 'input', renderClaim);
   add('search-mode', 'change', renderClaim);
@@ -438,25 +449,78 @@ async function start() {
     else replacePlan(next, `${label} loaded.`);
   }
 
-  function loadGuilds() {
+  function loadGuilds(refresh = false) {
+    if (refresh) liveGuilds = null;
     liveGuilds ??= fetch('https://wynnmap.zatzou.com/api/v3/terr/state', {signal: AbortSignal.timeout(8000)})
       .then(response => {
         if (!response.ok) throw Error('Could not load guilds');
         return response.json();
       }).then(({terrs}) => {
         const guilds = new Map();
+        const tiers = new Map();
         for (const [name, territory] of Object.entries(terrs)) {
           const guild = territory.guild;
-          if (!Object.hasOwn(world, name) || !guild?.prefix) continue;
+          if (!Object.hasOwn(world, name)) continue;
+          const tier = treasuryCodes.indexOf(territory.treasury);
+          if (tier >= 0) tiers.set(name, tier);
+          if (!guild?.prefix) continue;
           if (!guilds.has(guild.prefix)) guilds.set(guild.prefix, {name: guild.name, holdings: [], hq: null});
           const entry = guilds.get(guild.prefix);
-          entry.holdings.push([name, holding(Math.max(0, treasuryCodes.indexOf(territory.treasury)))]);
+          entry.holdings.push([name, holding(Math.max(0, tier))]);
           if (territory.hq) entry.hq = name;
         }
+        reportedTreasury = tiers;
         return guilds;
       }).catch(error => { liveGuilds = null; throw error; });
     return liveGuilds;
   }
+
+  function treasuryTargets() {
+    return $('treasury-scope').value === 'selected' ? [...picked] : Object.keys(plan.holdings);
+  }
+
+  function applyTreasury(changes) {
+    for (const [name, tier] of changes) plan.holdings[name].treasury = tier;
+    $('treasury-dialog').close();
+    notify(`Treasury updated for ${changes.length} ${changes.length === 1 ? 'territory' : 'territories'}.`);
+    persist();
+    render();
+  }
+
+  on('treasury-open', () => {
+    if (Object.keys(plan.holdings).length === 0) {
+      notify('Add territories before setting treasury.');
+      return;
+    }
+    const scopes = [['all', 'Entire claim']];
+    if (picked.size > 0) scopes.push(['selected', `Selected (${picked.size})`]);
+    options($('treasury-scope'), scopes);
+    if (picked.size > 0) $('treasury-scope').value = 'selected';
+    options($('treasury-level'), treasuries.map((label, tier) => [tier, label]));
+    treasuryRequest++;
+    $('treasury-live').disabled = false;
+    $('treasury-status').textContent = '';
+    $('treasury-dialog').showModal();
+  });
+  on('treasury-apply', () => applyTreasury(treasuryTargets().map(name => [name, Number($('treasury-level').value)])));
+  on('treasury-live', async () => {
+    const request = ++treasuryRequest;
+    const targets = treasuryTargets();
+    $('treasury-live').disabled = true;
+    $('treasury-status').textContent = 'Loading reported treasury tiers…';
+    try {
+      await loadGuilds(true);
+      if (request !== treasuryRequest || !$('treasury-dialog').open) return;
+      const changes = targets.filter(name => Object.hasOwn(plan.holdings, name) && reportedTreasury.has(name))
+        .map(name => [name, reportedTreasury.get(name)]);
+      if (changes.length > 0) applyTreasury(changes);
+      else $('treasury-status').textContent = 'The live feed did not report treasury for these territories.';
+    } catch {
+      if (request === treasuryRequest) $('treasury-status').textContent = 'The live treasury feed is unavailable. You can still set a tier manually.';
+    } finally {
+      if (request === treasuryRequest) $('treasury-live').disabled = false;
+    }
+  });
 
   on('guild-open', async () => {
     $('guild-name').value = '';

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="An independent Wynncraft guild territory and economy planner.">
   <title>Guild Economy Planner</title>
-  <link rel="stylesheet" href="styles.css?v=cards">
-  <script type="module" src="app.mjs?v=cards-ready"></script>
+  <link rel="stylesheet" href="styles.css?v=claim-controls">
+  <script type="module" src="app.mjs?v=claim-controls"></script>
 </head>
 <body>
   <div class="workspace">
@@ -21,6 +21,7 @@
       <button id="add-open" disabled>Add territory</button>
       <button id="guild-open" disabled>Import guild</button>
       <button id="preset-open" class="primary" disabled>Load preset</button>
+      <button id="treasury-open" disabled>Treasury</button>
       <button id="transfers-open" disabled>Tributes</button>
     </div>
     <div class="file-actions">
@@ -61,6 +62,11 @@
         <div class="map-controls">
           <label class="input-label"> <span>Map extent</span><select id="atlas-scope"><option value="world">World</option><option value="claim">Fit current claim</option></select></label>
           <label class="select-all"><input id="atlas-terrain" type="checkbox"> Show terrain</label>
+          <div class="map-zoom" aria-label="Map zoom">
+            <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button id="zoom-reset" type="button">Reset zoom</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          </div>
         </div>
       </header>
       <div class="atlas-layout">
@@ -86,6 +92,7 @@
 
   <footer>
     <span>Independent community planner by KiraDiamond</span>
+    <span>Card inspiration: <a href="https://forums.wynncraft.com/threads/dern-1-19-map-updated.257040/">WynnData by dukioooo</a></span>
     <a href="https://docs.wynncraft.com/modules/guild/list-guild-territories">Territory data</a>
     <a href="https://wynncraft.wiki.gg/wiki/War">Game mechanics</a>
   </footer>
@@ -126,6 +133,20 @@
       <details><summary>Extra upkeep per hour</summary><p id="upkeep-hint" class="hint">Use the in-game hourly cost for bonuses without a published rate. Enter 0 to set a known zero cost.</p><div id="upkeep-fields" class="editor-grid"></div></details>
       <div class="dialog-actions"><button type="button" id="hq-apply">Set as HQ</button><button type="button" id="reset-upgrades">Reset upgrades</button><button type="button" data-close>Cancel</button><button type="button" id="edit-apply" class="primary">Save</button></div>
     </form>
+  </dialog>
+
+  <dialog id="treasury-dialog" aria-labelledby="treasury-title">
+    <h2 id="treasury-title">Set treasury</h2>
+    <div class="editor-grid">
+      <label class="input-label"><span>Territories</span><select id="treasury-scope"></select></label>
+      <label class="input-label"><span>Treasury level</span><select id="treasury-level"></select></label>
+    </div>
+    <p id="treasury-status" class="hint" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" data-close>Cancel</button>
+      <button type="button" id="treasury-live">Load from Wynn</button>
+      <button type="button" id="treasury-apply" class="primary">Apply treasury</button>
+    </div>
   </dialog>
 
   <dialog id="transfers-dialog" aria-labelledby="transfers-title">

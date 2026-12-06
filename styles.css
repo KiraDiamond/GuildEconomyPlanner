@@ -87,7 +87,9 @@ td:first-child { width: 2.5rem; }
 .map-frame { background: #101b26; overflow: hidden; }
 .map-controls { align-items: end; display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
 .map-credit { color: var(--quiet); font-size: .8rem; margin-top: .5rem; }
-canvas { cursor: crosshair; display: block; height: auto; width: 100%; }
+canvas { cursor: grab; display: block; height: auto; touch-action: none; width: 100%; }
+canvas:active { cursor: grabbing; }
+.map-zoom { display: flex; gap: .25rem; }
 .side-panel, .area-card { padding: .9rem; }
 .side-panel p, .side-panel button, .side-panel h2 { margin-top: .7rem; }
 .area-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); margin-top: .8rem; }
