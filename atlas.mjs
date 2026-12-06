@@ -1,7 +1,9 @@
-export function territoryAtlas(canvas, world, pick) {
+export function territoryAtlas(canvas, world, tiles, pick) {
   const context = canvas.getContext('2d');
   const allNames = Object.keys(world);
   let painted = [];
+  let latest;
+  const imagery = new Map();
   canvas.addEventListener('click', event => {
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
@@ -10,7 +12,8 @@ export function territoryAtlas(canvas, world, pick) {
     if (current) pick(current.name);
   });
 
-  return function draw(plan, extent, focus) {
+  return function draw(plan, extent, focus, terrain) {
+    latest = [plan, extent, focus, terrain];
     const claim = Object.keys(plan.holdings);
     const visible = extent === 'claim' && claim.length ? [...claim, ...claim.flatMap(name => world[name].links)] : allNames;
     const names = [...new Set(visible)];
@@ -32,6 +35,23 @@ export function territoryAtlas(canvas, world, pick) {
 
     context.fillStyle = '#101b26';
     context.fillRect(0, 0, canvas.width, canvas.height);
+    if (terrain) {
+      const viewBounds = [minX - left / scale, minY - top / scale, maxX + left / scale, maxY + top / scale];
+      for (const {url, x1, z1, x2, z2} of tiles) {
+        if (x2 < viewBounds[0] || z2 < viewBounds[1] || x1 > viewBounds[2] || z1 > viewBounds[3]) continue;
+        if (!imagery.has(url)) {
+          const image = new Image();
+          image.addEventListener('load', () => { if (latest[3]) draw(...latest); }, {once: true});
+          imagery.set(url, image);
+          image.src = url;
+        }
+        const image = imagery.get(url);
+        if (image.naturalWidth) {
+          context.drawImage(image, left + (x1 - minX) * scale, top + (z1 - minY) * scale,
+            (x2 - x1 + 1) * scale, (z2 - z1 + 1) * scale);
+        }
+      }
+    }
     context.lineWidth = 1;
     const drawn = new Set();
     for (const cell of painted) {
@@ -51,7 +71,8 @@ export function territoryAtlas(canvas, world, pick) {
     for (const cell of painted) {
       const owned = Object.hasOwn(plan.holdings, cell.name);
       const isHQ = plan.headquarters === cell.name;
-      context.fillStyle = isHQ ? '#f0bb5e' : owned ? '#2f9f8e' : '#26384b';
+      context.fillStyle = isHQ ? '#f0bb5e' : owned ? (terrain ? '#2f9f8e80' : '#2f9f8e') :
+        (terrain ? '#1d242e36' : '#26384b');
       context.strokeStyle = cell.name === focus ? '#ffdb91' : owned ? '#a8ffe8' : '#506077';
       context.fillRect(cell.x, cell.y, cell.width, cell.height);
       context.strokeRect(cell.x, cell.y, cell.width, cell.height);

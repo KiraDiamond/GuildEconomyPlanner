@@ -5,59 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="An independent Wynncraft guild territory and economy planner.">
   <title>Guild Economy Planner</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.mjs"></script>
+  <link rel="stylesheet" href="styles.css?v=cards">
+  <script type="module" src="app.mjs?v=cards"></script>
 </head>
 <body>
-  <header class="masthead">
+  <div class="workspace">
+  <aside class="masthead" aria-label="Planner controls">
     <div class="identity"><span class="brand-mark" aria-hidden="true"></span><span>Guild Economy Planner</span></div>
     <nav aria-label="Views">
-      <button data-view="claim" aria-pressed="true">Claim</button>
+      <button data-view="claim" aria-pressed="true">Cards</button>
       <button data-view="atlas" aria-pressed="false">Atlas</button>
       <button data-view="ffa" aria-pressed="false">FFA queue</button>
     </nav>
+    <div class="sidebar-actions">
+      <button id="add-open">Add territory</button>
+      <button id="guild-open">Import guild</button>
+      <button id="preset-open" class="primary">Load preset</button>
+      <button id="transfers-open">Tributes</button>
+    </div>
     <div class="file-actions">
       <button id="share" class="primary">Share plan</button>
       <button id="export">Export</button>
       <button id="import">Import</button>
       <input id="import-input" type="file" accept=".json,application/json" hidden>
     </div>
-  </header>
+  </aside>
 
   <main>
     <p id="status" class="feedback" role="status"></p>
     <section id="claim-view" aria-labelledby="claim-title">
       <header class="intro">
         <div><h1 id="claim-title">Claim ledger</h1><p id="claim-meta"></p></div>
-        <div class="button-row"><button id="guild-open">Import guild</button><button id="preset-open" class="primary">Load preset</button></div>
       </header>
       <div id="metrics" class="resource-grid" aria-label="Hourly resource balances"></div>
       <div class="ledger">
-        <header class="ledger-header">
-          <div><h2>Territories</h2><p id="results-count"></p></div>
-          <div class="button-row"><button id="transfers-open">Tributes</button><button id="add-open">Add territory</button></div>
-        </header>
         <div class="toolbar">
           <label class="input-label search-field"> <span>Search the claim</span><input id="claim-search" type="search" placeholder="Find territories"></label>
           <label class="input-label"> <span>Search by</span><select id="search-mode"><option value="name">Name</option><option value="buff">Active buff</option><option value="resource">Resource</option></select></label>
         </div>
+        <header class="ledger-header">
+          <div><h2>Territories</h2><p id="results-count"></p></div>
+          <label class="select-all"><input id="select-visible" type="checkbox"> Select visible territories</label>
+        </header>
         <div class="batch" id="batch" hidden>
           <span id="selected-count"></span><button id="batch-edit">Edit selected</button><button id="batch-remove" class="danger">Remove selected</button><button id="selection-clear">Clear selection</button>
         </div>
         <div id="empty-claim" class="empty"><h3>No territories in your claim</h3><p>Add a territory or load a claim preset to start planning.</p></div>
-        <div id="territory-table" class="table-wrap" hidden>
-          <table aria-label="Claim territories">
-            <thead><tr><th scope="col"><input id="select-visible" type="checkbox" aria-label="Select visible territories"></th><th scope="col">Territory</th><th scope="col">Production / hr</th><th scope="col">Treasury</th><th scope="col">Active buffs</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody id="territory-rows"></tbody>
-          </table>
-        </div>
+        <div id="territory-rows" class="territory-cards" aria-label="Claim territories"></div>
       </div>
     </section>
 
     <section id="atlas-view" aria-labelledby="atlas-title" hidden>
       <header class="intro">
         <div><h1 id="atlas-title">Territory atlas</h1><p>Inspect a territory or follow its connections.</p></div>
-        <label class="input-label"> <span>Map extent</span><select id="atlas-scope"><option value="world">World</option><option value="claim">Fit current claim</option></select></label>
+        <div class="map-controls">
+          <label class="input-label"> <span>Map extent</span><select id="atlas-scope"><option value="world">World</option><option value="claim">Fit current claim</option></select></label>
+          <label class="select-all"><input id="atlas-terrain" type="checkbox"> Show terrain</label>
+        </div>
       </header>
       <div class="atlas-layout">
         <div class="map-frame"><canvas id="atlas" width="1120" height="680" role="img" aria-label="Schematic world map of territories and connections"></canvas></div>
@@ -66,6 +70,7 @@
           <div id="atlas-detail"><p>Choose a territory on the map or search by name.</p></div>
         </aside>
       </div>
+      <p class="map-credit" id="terrain-credit" hidden>Terrain by <a href="https://github.com/Wynntils/Static-Storage/tree/c475178b0dac3f8b31a23b71309b2813fa855f89/Reference/maps">Wynntils</a> · <a href="WYNNTILS-LICENSE.txt">MIT license</a></p>
     </section>
 
     <section id="ffa-view" aria-labelledby="ffa-title" hidden>
@@ -77,6 +82,7 @@
       <div id="ffa-areas" class="area-grid"></div>
     </section>
   </main>
+  </div>
 
   <footer>
     <span>Independent community planner by KiraDiamond</span>

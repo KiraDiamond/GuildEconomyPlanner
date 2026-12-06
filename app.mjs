@@ -1,6 +1,7 @@
 import {resources, resourceLabel, treasuries, upgrades, emptyPlan, holding, claimFrom,
   readPlan, territoryEconomy, matchingTerritories, connectedAreas, queueEstimates} from './model.mjs';
-import {territoryAtlas} from './atlas.mjs';
+import {territoryAtlas} from './atlas.mjs?v=terrain';
+import terrainTiles from './data/terrain.json' with {type: 'json'};
 import {makeCode, expandCode} from './portable.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +60,7 @@ async function start() {
     notify('The saved plan could not be read.');
   }
 
-  const drawAtlas = territoryAtlas($('atlas'), world, inspect);
+  const drawAtlas = territoryAtlas($('atlas'), world, terrainTiles, inspect);
   $('territory-options').replaceChildren(...worldNames.map(name => new Option(name)));
 
   function persist() {
@@ -123,9 +124,8 @@ async function start() {
     const visible = matchingTerritories(plan, world, $('search-mode').value, $('claim-search').value).sort(byName.compare);
     $('results-count').textContent = `${visible.length} of ${names.length} territories`;
     $('empty-claim').hidden = names.length > 0;
-    $('territory-table').hidden = names.length === 0;
     $('territory-rows').replaceChildren(...visible.map(name => {
-      const row = node('tr');
+      const card = node('article', undefined, 'territory-card');
       const check = node('input');
       check.type = 'checkbox';
       check.checked = picked.has(name);
@@ -134,23 +134,28 @@ async function start() {
         if (check.checked) picked.add(name); else picked.delete(name);
         updateSelection(visible);
       });
-      const first = node('td');
-      first.append(check);
-      const label = node('td');
-      const title = node('span', name, 'territory-name');
+      const header = node('header', undefined, 'territory-heading');
+      const title = node('h3', name, 'territory-name');
       if (name === plan.headquarters) title.append(node('span', 'HQ', 'hq'));
-      label.append(title);
+      header.append(title, check);
       const claimData = plan.holdings[name];
       const production = Object.entries(economy(name)).filter(([, value]) => value.produced > 0)
-        .map(([id, value]) => `${number(value.produced)} ${resourceLabel[id]}`);
+        .map(([id, value]) => {
+          const line = node('li');
+          line.append(node('span', resourceLabel[id]), node('strong', `+${number(value.produced)} / hr`));
+          return line;
+        });
       const buffs = Object.entries(claimData.levels).filter(([, level]) => level > 0);
-      const action = node('td');
+      const yields = node('ul', undefined, 'territory-yields');
+      yields.append(...production);
+      const action = node('div', undefined, 'territory-actions');
       const edit = button('Edit', () => editor([name]), 'table-edit');
       edit.setAttribute('aria-label', `Edit ${name}`);
-      action.append(edit);
-      row.append(first, label, node('td', production.join(' · ') || '—'), node('td', treasuries[claimData.treasury]),
-        node('td', buffs.length ? buffs.map(([id, level]) => `${upgrades[id].label} ${level}`).join(', ') : '—'), action);
-      return row;
+      action.append(node('span', `${treasuries[claimData.treasury]} treasury`), edit);
+      card.append(header, yields);
+      if (buffs.length) card.append(node('p', buffs.map(([id, level]) => `${upgrades[id].label} ${level}`).join(' · '), 'territory-buffs'));
+      card.append(action);
+      return card;
     }));
     updateSelection(visible);
   }
@@ -208,7 +213,9 @@ async function start() {
   }
 
   function renderAtlas() {
-    drawAtlas(plan, $('atlas-scope').value, mapFocus);
+    const terrainVisible = $('atlas-terrain').checked;
+    $('terrain-credit').hidden = !terrainVisible;
+    drawAtlas(plan, $('atlas-scope').value, mapFocus, terrainVisible);
     if (!mapFocus) return;
     const territory = world[mapFocus];
     $('atlas-detail').replaceChildren(node('h2', mapFocus),
@@ -255,6 +262,7 @@ async function start() {
     if (name) inspect(name);
   });
   add('atlas-scope', 'change', renderAtlas);
+  add('atlas-terrain', 'change', renderAtlas);
   add('tax', 'input', renderFfa);
   add('claim-search', 'input', renderClaim);
   add('search-mode', 'change', renderClaim);
