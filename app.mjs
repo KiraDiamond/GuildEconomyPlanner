@@ -44,6 +44,7 @@ async function dataFile(name) {
 
 async function start() {
   const [world, presets, ffa] = await Promise.all(['world', 'presets', 'ffa'].map(dataFile));
+  notify('');
   const areas = connectedAreas(world, ffa);
   const worldNames = Object.keys(world).sort(byName.compare);
   let plan = emptyPlan();
@@ -551,6 +552,7 @@ async function start() {
   for (const control of document.querySelectorAll('[data-close]')) control.addEventListener('click', () => control.closest('dialog').close());
   window.addEventListener('hashchange', openLink);
   render();
+  for (const control of document.querySelectorAll('.masthead button')) control.disabled = false;
   openLink();
 }
 

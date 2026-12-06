@@ -6,33 +6,33 @@
   <meta name="description" content="An independent Wynncraft guild territory and economy planner.">
   <title>Guild Economy Planner</title>
   <link rel="stylesheet" href="styles.css?v=cards">
-  <script type="module" src="app.mjs?v=cards"></script>
+  <script type="module" src="app.mjs?v=cards-ready"></script>
 </head>
 <body>
   <div class="workspace">
   <aside class="masthead" aria-label="Planner controls">
     <div class="identity"><span class="brand-mark" aria-hidden="true"></span><span>Guild Economy Planner</span></div>
     <nav aria-label="Views">
-      <button data-view="claim" aria-pressed="true">Cards</button>
-      <button data-view="atlas" aria-pressed="false">Atlas</button>
-      <button data-view="ffa" aria-pressed="false">FFA queue</button>
+      <button data-view="claim" aria-pressed="true" disabled>Cards</button>
+      <button data-view="atlas" aria-pressed="false" disabled>Atlas</button>
+      <button data-view="ffa" aria-pressed="false" disabled>FFA queue</button>
     </nav>
     <div class="sidebar-actions">
-      <button id="add-open">Add territory</button>
-      <button id="guild-open">Import guild</button>
-      <button id="preset-open" class="primary">Load preset</button>
-      <button id="transfers-open">Tributes</button>
+      <button id="add-open" disabled>Add territory</button>
+      <button id="guild-open" disabled>Import guild</button>
+      <button id="preset-open" class="primary" disabled>Load preset</button>
+      <button id="transfers-open" disabled>Tributes</button>
     </div>
     <div class="file-actions">
-      <button id="share" class="primary">Share plan</button>
-      <button id="export">Export</button>
-      <button id="import">Import</button>
+      <button id="share" class="primary" disabled>Share plan</button>
+      <button id="export" disabled>Export</button>
+      <button id="import" disabled>Import</button>
       <input id="import-input" type="file" accept=".json,application/json" hidden>
     </div>
   </aside>
 
   <main>
-    <p id="status" class="feedback" role="status"></p>
+    <p id="status" class="feedback" role="status">Loading territory data…</p>
     <section id="claim-view" aria-labelledby="claim-title">
       <header class="intro">
         <div><h1 id="claim-title">Claim ledger</h1><p id="claim-meta"></p></div>
